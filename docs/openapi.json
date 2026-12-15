@@ -1,0 +1,2296 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Сравнение коммерческих предложений",
+    "description": "Расчёт прибыли и выбор КП для менеджера по закупкам и продажам.\n\nЦены указываются **в рублях за единицу без НДС**. В модели НДС равен 22%.\nДля первого запуска раскройте **POST /api/compare** → **Try it out** → **Execute**.\nВ готовом примере минимальная прибыль КП №2 составляет 500 руб.\n\nСхема OpenAPI доступна по ссылке выше. Данные не сохраняются в базе.",
+    "version": "2.1.0"
+  },
+  "paths": {
+    "/": {
+      "get": {
+        "tags": [
+          "Состояние"
+        ],
+        "summary": "Проверить работу основного API",
+        "description": "Не вызывает микросервис расчётов и Банк России.",
+        "operationId": "home__get",
+        "responses": {
+          "200": {
+            "description": "Успешная обработка запроса",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                },
+                "example": {
+                  "message": "Сервис поддержки принятия решений работает!"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/calculate": {
+      "post": {
+        "tags": [
+          "Расчёты"
+        ],
+        "summary": "Рассчитать прибыль одного КП",
+        "description": "Передайте название КП и **items** — список из 1–100 позиций. В каждой позиции нужны название товара, три цены и количество. Для одного товара доступен также прежний плоский формат. Цены неотрицательны, до двух знаков после запятой.\nПрибыль = (цена продажи − цена закупки) × количество. Рентабельность = прибыль / выручка × 100%.\nПри нулевой выручке значение рентабельности равно **null**. Рентабельность всего КП рассчитывается по суммарным значениям. Все цены в рублях.",
+        "operationId": "calculate_api_calculate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/OfferInput"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Document"
+                  }
+                ],
+                "title": "Data"
+              },
+              "examples": {
+                "normal": {
+                  "summary": "КП №1 из практической №3",
+                  "value": {
+                    "name": "КП №1",
+                    "purchase_price": 1000,
+                    "sale_min": 1200,
+                    "sale_max": 1500,
+                    "quantity": 2
+                  }
+                },
+                "zero": {
+                  "summary": "Нулевая выручка → null",
+                  "value": {
+                    "name": "КП №1",
+                    "purchase_price": 1000,
+                    "sale_min": 0,
+                    "sale_max": 1500,
+                    "quantity": 2
+                  }
+                },
+                "range": {
+                  "summary": "Ошибка 400 — границы цены",
+                  "value": {
+                    "name": "КП №1",
+                    "purchase_price": 1000,
+                    "sale_min": 1600,
+                    "sale_max": 1500,
+                    "quantity": 2
+                  }
+                },
+                "amount": {
+                  "summary": "Ошибка 422 — количество",
+                  "value": {
+                    "name": "КП №1",
+                    "purchase_price": 1000,
+                    "sale_min": 1200,
+                    "sale_max": 1500,
+                    "quantity": 0
+                  }
+                },
+                "items": {
+                  "summary": "Три позиции одного КП",
+                  "value": {
+                    "name": "КП №1",
+                    "items": [
+                      {
+                        "name": "Баббит Б83",
+                        "purchase_price": 2500,
+                        "sale_min": 2800,
+                        "sale_max": 3000,
+                        "quantity": 100
+                      },
+                      {
+                        "name": "Пруток латунный",
+                        "purchase_price": 900,
+                        "sale_min": 1100,
+                        "sale_max": 1300,
+                        "quantity": 50
+                      },
+                      {
+                        "name": "Лист медный",
+                        "purchase_price": 1200,
+                        "sale_min": 1400,
+                        "sale_max": 1600,
+                        "quantity": 200
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Успешная обработка запроса",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/OfferResult"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DocumentResult"
+                    }
+                  ],
+                  "title": "Response Calculate Api Calculate Post"
+                },
+                "example": {
+                  "name": "КП №1",
+                  "purchase_total": 2000,
+                  "revenue_min": 2400,
+                  "revenue_max": 3000,
+                  "profit_min": 400,
+                  "profit_max": 1000,
+                  "margin_min": 16.67,
+                  "margin_max": 33.33,
+                  "sale_min_with_vat": 1464,
+                  "sale_max_with_vat": 1830
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Недопустимый диапазон цен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "detail": "Минимальная цена выше максимальной"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Неверные поля или структура тела запроса",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "detail": "Проверьте поле quantity"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Ошибочный ответ расчётного сервиса",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "detail": "Некорректный ответ микросервиса"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Нет связи с расчётным сервисом",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "detail": "Микросервис принятия решений недоступен"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/compare": {
+      "post": {
+        "tags": [
+          "Расчёты"
+        ],
+        "summary": "Сравнить от 2 до 100 КП",
+        "description": "Каждое КП может содержать массив **items**. Рейтинг строится по суммам всех строк. Сначала сравнивается **минимальная прибыль**, при равенстве — рентабельность при нижней цене.\nПри совпадении обоих показателей возвращаются все лидеры. Если у каждого варианта возможен убыток,\nсписок рекомендаций пуст. Все цены в рублях.",
+        "operationId": "compare_api_compare_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompareInput"
+              },
+              "examples": {
+                "normal": {
+                  "summary": "Три КП — лидер КП №2",
+                  "value": {
+                    "offers": [
+                      {
+                        "name": "КП №1",
+                        "purchase_price": 1000,
+                        "sale_min": 1200,
+                        "sale_max": 1500,
+                        "quantity": 2
+                      },
+                      {
+                        "name": "КП №2",
+                        "purchase_price": 900,
+                        "sale_min": 1150,
+                        "sale_max": 1300,
+                        "quantity": 2
+                      },
+                      {
+                        "name": "КП №3",
+                        "purchase_price": 1000,
+                        "sale_min": 900,
+                        "sale_max": 1700,
+                        "quantity": 2
+                      }
+                    ]
+                  }
+                },
+                "tie": {
+                  "summary": "Два равных варианта",
+                  "value": {
+                    "offers": [
+                      {
+                        "name": "КП №1",
+                        "purchase_price": 1000,
+                        "sale_min": 1200,
+                        "sale_max": 1500,
+                        "quantity": 2
+                      },
+                      {
+                        "name": "КП №4",
+                        "purchase_price": 1000,
+                        "sale_min": 1200,
+                        "sale_max": 1500,
+                        "quantity": 2
+                      }
+                    ]
+                  }
+                },
+                "loss": {
+                  "summary": "Нет рекомендации",
+                  "value": {
+                    "offers": [
+                      {
+                        "name": "КП №3",
+                        "purchase_price": 1000,
+                        "sale_min": 900,
+                        "sale_max": 1700,
+                        "quantity": 2
+                      },
+                      {
+                        "name": "КП №1",
+                        "purchase_price": 1600,
+                        "sale_min": 1200,
+                        "sale_max": 1500,
+                        "quantity": 2
+                      }
+                    ]
+                  }
+                },
+                "one": {
+                  "summary": "Ошибка 422 — одно КП",
+                  "value": {
+                    "offers": [
+                      {
+                        "name": "КП №1",
+                        "purchase_price": 1000,
+                        "sale_min": 1200,
+                        "sale_max": 1500,
+                        "quantity": 2
+                      }
+                    ]
+                  }
+                },
+                "items": {
+                  "summary": "Два КП по три позиции",
+                  "value": {
+                    "offers": [
+                      {
+                        "name": "КП №1",
+                        "items": [
+                          {
+                            "name": "Баббит Б83",
+                            "purchase_price": 2500,
+                            "sale_min": 2800,
+                            "sale_max": 3000,
+                            "quantity": 100
+                          },
+                          {
+                            "name": "Пруток латунный",
+                            "purchase_price": 900,
+                            "sale_min": 1100,
+                            "sale_max": 1300,
+                            "quantity": 50
+                          },
+                          {
+                            "name": "Лист медный",
+                            "purchase_price": 1200,
+                            "sale_min": 1400,
+                            "sale_max": 1600,
+                            "quantity": 200
+                          }
+                        ]
+                      },
+                      {
+                        "name": "КП №2",
+                        "items": [
+                          {
+                            "name": "Баббит Б83",
+                            "purchase_price": 2350,
+                            "sale_min": 2800,
+                            "sale_max": 3000,
+                            "quantity": 100
+                          },
+                          {
+                            "name": "Пруток латунный",
+                            "purchase_price": 1150,
+                            "sale_min": 1100,
+                            "sale_max": 1300,
+                            "quantity": 50
+                          },
+                          {
+                            "name": "Лист медный",
+                            "purchase_price": 1150,
+                            "sale_min": 1400,
+                            "sale_max": 1600,
+                            "quantity": 200
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Успешная обработка запроса",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompareResult"
+                },
+                "example": {
+                  "offers_count": 3,
+                  "recommended_offers": [
+                    "КП №2"
+                  ],
+                  "reason": "Наибольшая минимальная прибыль с учётом рентабельности продаж",
+                  "ranking": [
+                    {
+                      "name": "КП №2",
+                      "purchase_total": 1800,
+                      "revenue_min": 2300,
+                      "revenue_max": 2600,
+                      "profit_min": 500,
+                      "profit_max": 800,
+                      "margin_min": 21.74,
+                      "margin_max": 30.77,
+                      "sale_min_with_vat": 1403,
+                      "sale_max_with_vat": 1586,
+                      "risk": "Убыток не прогнозируется"
+                    },
+                    {
+                      "name": "КП №1",
+                      "purchase_total": 2000,
+                      "revenue_min": 2400,
+                      "revenue_max": 3000,
+                      "profit_min": 400,
+                      "profit_max": 1000,
+                      "margin_min": 16.67,
+                      "margin_max": 33.33,
+                      "sale_min_with_vat": 1464,
+                      "sale_max_with_vat": 1830,
+                      "risk": "Убыток не прогнозируется"
+                    },
+                    {
+                      "name": "КП №3",
+                      "purchase_total": 2000,
+                      "revenue_min": 1800,
+                      "revenue_max": 3400,
+                      "profit_min": -200,
+                      "profit_max": 1400,
+                      "margin_min": -11.11,
+                      "margin_max": 41.18,
+                      "sale_min_with_vat": 1098,
+                      "sale_max_with_vat": 2074,
+                      "risk": "Возможен убыток"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Проверьте диапазон цен и уникальность названий КП",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "detail": "Минимальная цена выше максимальной"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Неверные поля или структура тела запроса",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "detail": "Проверьте поле quantity"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Ошибочный ответ расчётного сервиса",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "detail": "Некорректный ответ микросервиса"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Нет связи с расчётным сервисом",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "detail": "Микросервис принятия решений недоступен"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/upload": {
+      "post": {
+        "tags": [
+          "Excel"
+        ],
+        "summary": "Загрузить КП из Excel",
+        "description": "Загрузите .xlsx до 2 МиБ. Заголовки для многострочного формата:\n\n**Название КП** · **Наименование** · **Цена закупки** · **Мин. цена продажи** · **Макс. цена продажи** · **Количество**\n\nПовторяйте название КП для каждой позиции. Одно КП даёт расчёт, несколько — рейтинг.\nЛимит 100 КП по 100 позиций и до 1000 строк данных на листе. Пример — offers_items.xlsx.\nПрежний шаблон test_offers.xlsx без столбца «Наименование» тоже поддерживается (2–100 отдельных КП). Параметр with_items=true показывает их со строкой «Позиция 1».",
+        "operationId": "upload_offers_api_upload_post",
+        "parameters": [
+          {
+            "name": "with_items",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Показывать состав и для прежнего шаблона",
+              "default": false,
+              "title": "With Items"
+            },
+            "description": "Показывать состав и для прежнего шаблона"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_offers_api_upload_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Успешная обработка запроса",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/CompareResult"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DocumentResult"
+                    }
+                  ],
+                  "title": "Response Upload Offers Api Upload Post"
+                },
+                "example": {
+                  "offers_count": 3,
+                  "recommended_offers": [
+                    "КП №2"
+                  ],
+                  "reason": "Наибольшая минимальная прибыль с учётом рентабельности продаж",
+                  "ranking": [
+                    {
+                      "name": "КП №2",
+                      "purchase_total": 1800,
+                      "revenue_min": 2300,
+                      "revenue_max": 2600,
+                      "profit_min": 500,
+                      "profit_max": 800,
+                      "margin_min": 21.74,
+                      "margin_max": 30.77,
+                      "sale_min_with_vat": 1403,
+                      "sale_max_with_vat": 1586,
+                      "risk": "Убыток не прогнозируется"
+                    },
+                    {
+                      "name": "КП №1",
+                      "purchase_total": 2000,
+                      "revenue_min": 2400,
+                      "revenue_max": 3000,
+                      "profit_min": 400,
+                      "profit_max": 1000,
+                      "margin_min": 16.67,
+                      "margin_max": 33.33,
+                      "sale_min_with_vat": 1464,
+                      "sale_max_with_vat": 1830,
+                      "risk": "Убыток не прогнозируется"
+                    },
+                    {
+                      "name": "КП №3",
+                      "purchase_total": 2000,
+                      "revenue_min": 1800,
+                      "revenue_max": 3400,
+                      "profit_min": -200,
+                      "profit_max": 1400,
+                      "margin_min": -11.11,
+                      "margin_max": 41.18,
+                      "sale_min_with_vat": 1098,
+                      "sale_max_with_vat": 2074,
+                      "risk": "Возможен убыток"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Ошибочный ответ расчётного сервиса",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Некорректный ответ микросервиса"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Нет связи с расчётным сервисом",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Микросервис принятия решений недоступен"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Ошибка формата, заголовков или данных файла",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Необходимо загрузить файл формата .xlsx"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Превышены ограничения импорта",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Файл превышает лимит размера или числа записей"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Не передано поле file",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Проверьте поле file"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rates": {
+      "get": {
+        "tags": [
+          "Валюты"
+        ],
+        "summary": "Получить курсы Банка России на дату",
+        "description": "GET XML_daily. Результат — рубли за одну единицу валюты. Без даты используется текущая дата Москвы. Пример ответа дан на 15.01.2025.",
+        "operationId": "rates_api_rates_get",
+        "parameters": [
+          {
+            "name": "on_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "С 2020-01-01 до сегодня",
+              "examples": [
+                "2025-01-15"
+              ],
+              "title": "On Date"
+            },
+            "description": "С 2020-01-01 до сегодня"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешная обработка запроса",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rates"
+                },
+                "example": {
+                  "rate_date": "2025-01-15",
+                  "rates": {
+                    "RUB": 1,
+                    "USD": 103.438,
+                    "EUR": 106.2493,
+                    "CNY": 13.9486,
+                    "KZT": 0.195713
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Проверьте дату и параметры сравнения",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Дата не должна быть в будущем"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Неверный формат даты или полей",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Проверьте поле on_date"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Неожиданный ответ одного из сервисов",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Банк России вернул некорректный ответ"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Ошибка соединения или истекло время ожидания",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Банк России недоступен. Повторите запрос позже или сравните КП в рублях"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/compare-currency": {
+      "post": {
+        "tags": [
+          "Валюты"
+        ],
+        "summary": "Сравнить КП в разных валютах",
+        "description": "Укажите дату с 01.01.2020 по сегодняшний день, разные названия КП и валюту каждого КП.\nВалюта задаётся для всего КП и применяется ко всем позициям items. Через SOAP POST в Банк России передаётся только дата.\nЦены в рублях округляются до копеек перед расчётом. Если все КП в RUB, внешний запрос не нужен.",
+        "operationId": "compare_currency_api_compare_currency_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CurrencyInput"
+              },
+              "examples": {
+                "mixed": {
+                  "summary": "Рубли, доллары и тенге на 15.01.2025",
+                  "value": {
+                    "on_date": "2025-01-15",
+                    "offers": [
+                      {
+                        "name": "КП №1",
+                        "purchase_price": 1000,
+                        "sale_min": 1200,
+                        "sale_max": 1500,
+                        "quantity": 2,
+                        "currency": "RUB"
+                      },
+                      {
+                        "name": "КП №2",
+                        "purchase_price": 9,
+                        "sale_min": 10.5,
+                        "sale_max": 13,
+                        "quantity": 2,
+                        "currency": "USD"
+                      },
+                      {
+                        "name": "КП №3",
+                        "purchase_price": 5000,
+                        "sale_min": 4500,
+                        "sale_max": 8500,
+                        "quantity": 2,
+                        "currency": "KZT"
+                      }
+                    ]
+                  }
+                },
+                "rub": {
+                  "summary": "Только рубли — без обращения к ЦБ",
+                  "value": {
+                    "on_date": "2025-01-15",
+                    "offers": [
+                      {
+                        "name": "КП №1",
+                        "purchase_price": 1000,
+                        "sale_min": 1200,
+                        "sale_max": 1500,
+                        "quantity": 2,
+                        "currency": "RUB"
+                      },
+                      {
+                        "name": "КП №2",
+                        "purchase_price": 900,
+                        "sale_min": 1150,
+                        "sale_max": 1300,
+                        "quantity": 2,
+                        "currency": "RUB"
+                      },
+                      {
+                        "name": "КП №3",
+                        "purchase_price": 1000,
+                        "sale_min": 900,
+                        "sale_max": 1700,
+                        "quantity": 2,
+                        "currency": "RUB"
+                      }
+                    ]
+                  }
+                },
+                "invalid": {
+                  "summary": "Ошибка 422 — неподдерживаемая валюта",
+                  "value": {
+                    "on_date": "2025-01-15",
+                    "offers": [
+                      {
+                        "name": "КП №1",
+                        "purchase_price": 1000,
+                        "sale_min": 1200,
+                        "sale_max": 1500,
+                        "quantity": 2,
+                        "currency": "XXX"
+                      },
+                      {
+                        "name": "КП №2",
+                        "purchase_price": 9,
+                        "sale_min": 10.5,
+                        "sale_max": 13,
+                        "quantity": 2,
+                        "currency": "USD"
+                      }
+                    ]
+                  }
+                },
+                "items": {
+                  "summary": "Несколько позиций и две валюты",
+                  "value": {
+                    "on_date": "2025-01-15",
+                    "offers": [
+                      {
+                        "name": "КП №1",
+                        "items": [
+                          {
+                            "name": "Баббит Б83",
+                            "purchase_price": 2500,
+                            "sale_min": 2800,
+                            "sale_max": 3000,
+                            "quantity": 100
+                          },
+                          {
+                            "name": "Пруток латунный",
+                            "purchase_price": 900,
+                            "sale_min": 1100,
+                            "sale_max": 1300,
+                            "quantity": 50
+                          },
+                          {
+                            "name": "Лист медный",
+                            "purchase_price": 1200,
+                            "sale_min": 1400,
+                            "sale_max": 1600,
+                            "quantity": 200
+                          }
+                        ],
+                        "currency": "RUB"
+                      },
+                      {
+                        "name": "КП №2",
+                        "currency": "USD",
+                        "items": [
+                          {
+                            "name": "Баббит Б83",
+                            "purchase_price": 23,
+                            "sale_min": 27,
+                            "sale_max": 29,
+                            "quantity": 100
+                          },
+                          {
+                            "name": "Пруток латунный",
+                            "purchase_price": 10,
+                            "sale_min": 11,
+                            "sale_max": 13,
+                            "quantity": 50
+                          },
+                          {
+                            "name": "Лист медный",
+                            "purchase_price": 11,
+                            "sale_min": 14,
+                            "sale_max": 16,
+                            "quantity": 200
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Успешная обработка запроса",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrencyResult"
+                },
+                "example": {
+                  "offers_count": 3,
+                  "recommended_offers": [
+                    "КП №1"
+                  ],
+                  "reason": "Наибольшая минимальная прибыль с учётом рентабельности продаж",
+                  "on_date": "2025-01-15",
+                  "rate_date": "2025-01-15",
+                  "source": "Банк России",
+                  "rates": {
+                    "RUB": 1,
+                    "USD": 103.438,
+                    "KZT": 0.195713
+                  },
+                  "ranking": [
+                    {
+                      "name": "КП №1",
+                      "purchase_total": 2000,
+                      "revenue_min": 2400,
+                      "revenue_max": 3000,
+                      "profit_min": 400,
+                      "profit_max": 1000,
+                      "margin_min": 16.67,
+                      "margin_max": 33.33,
+                      "sale_min_with_vat": 1464,
+                      "sale_max_with_vat": 1830,
+                      "risk": "Убыток не прогнозируется",
+                      "currency": "RUB",
+                      "purchase_rub": 1000,
+                      "sale_min_rub": 1200,
+                      "sale_max_rub": 1500
+                    },
+                    {
+                      "name": "КП №2",
+                      "currency": "USD",
+                      "purchase_rub": 930.94,
+                      "sale_min_rub": 1086.1,
+                      "sale_max_rub": 1344.69,
+                      "purchase_total": 1861.88,
+                      "revenue_min": 2172.2,
+                      "revenue_max": 2689.38,
+                      "profit_min": 310.32,
+                      "profit_max": 827.5,
+                      "margin_min": 14.29,
+                      "margin_max": 30.77,
+                      "sale_min_with_vat": 1325.04,
+                      "sale_max_with_vat": 1640.52,
+                      "risk": "Убыток не прогнозируется"
+                    },
+                    {
+                      "name": "КП №3",
+                      "currency": "KZT",
+                      "purchase_rub": 978.56,
+                      "sale_min_rub": 880.71,
+                      "sale_max_rub": 1663.56,
+                      "purchase_total": 1957.12,
+                      "revenue_min": 1761.42,
+                      "revenue_max": 3327.12,
+                      "profit_min": -195.7,
+                      "profit_max": 1370,
+                      "margin_min": -11.11,
+                      "margin_max": 41.18,
+                      "sale_min_with_vat": 1074.47,
+                      "sale_max_with_vat": 2029.54,
+                      "risk": "Возможен убыток"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Проверьте дату и параметры сравнения",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "detail": "Дата не должна быть в будущем"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Неверный формат даты или полей",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "detail": "Проверьте поле on_date"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Неожиданный ответ одного из сервисов",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "detail": "Банк России вернул некорректный ответ"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Ошибка соединения или истекло время ожидания",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "detail": "Банк России недоступен. Повторите запрос позже или сравните КП в рублях"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Body_upload_offers_api_upload_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "Книга Excel, поле file"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_offers_api_upload_post"
+      },
+      "CompareInput": {
+        "properties": {
+          "offers": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/OfferInput"
+                },
+                {
+                  "$ref": "#/components/schemas/Document"
+                }
+              ]
+            },
+            "type": "array",
+            "maxItems": 100,
+            "minItems": 2,
+            "title": "Offers",
+            "description": "От 2 до 100 вариантов КП"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "offers"
+        ],
+        "title": "CompareInput"
+      },
+      "CompareResult": {
+        "properties": {
+          "offers_count": {
+            "type": "integer",
+            "title": "Offers Count",
+            "description": "Количество сравниваемых вариантов"
+          },
+          "recommended_offers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Recommended Offers",
+            "description": "Названия лидеров. Если все допускают убыток, список пуст"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "description": "Основание рекомендации или отказа"
+          },
+          "ranking": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/RankedOffer"
+                },
+                {
+                  "$ref": "#/components/schemas/DocumentResult"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Ranking",
+            "description": "КП по убыванию минимальной прибыли, затем рентабельности"
+          }
+        },
+        "type": "object",
+        "required": [
+          "offers_count",
+          "recommended_offers",
+          "reason",
+          "ranking"
+        ],
+        "title": "CompareResult"
+      },
+      "ConvertedDocument": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Наименование КП"
+          },
+          "purchase_total": {
+            "type": "number",
+            "title": "Purchase Total",
+            "description": "Закупка всей партии без доставки, руб."
+          },
+          "revenue_min": {
+            "type": "number",
+            "title": "Revenue Min",
+            "description": "Выручка при нижней цене, руб."
+          },
+          "revenue_max": {
+            "type": "number",
+            "title": "Revenue Max",
+            "description": "Выручка при верхней цене, руб."
+          },
+          "profit_min": {
+            "type": "number",
+            "title": "Profit Min",
+            "description": "Прибыль при нижней цене, руб."
+          },
+          "profit_max": {
+            "type": "number",
+            "title": "Profit Max",
+            "description": "Прибыль при верхней цене, руб."
+          },
+          "margin_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Margin Min",
+            "description": "Рентабельность при нижней цене, %. При нулевой выручке — null"
+          },
+          "margin_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Margin Max",
+            "description": "Рентабельность при верхней цене, %. При нулевой выручке — null"
+          },
+          "risk": {
+            "type": "string",
+            "title": "Risk",
+            "description": "Риск по сумме всего КП"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LineResult"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Items",
+            "description": "Цены, суммы, прибыль, рентабельность и риск каждой позиции"
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "RUB",
+              "USD",
+              "EUR",
+              "CNY",
+              "KZT"
+            ],
+            "title": "Currency",
+            "description": "Общая исходная валюта позиций. В расчёте все цены в рублях"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "purchase_total",
+          "revenue_min",
+          "revenue_max",
+          "profit_min",
+          "profit_max",
+          "margin_min",
+          "margin_max",
+          "risk",
+          "items",
+          "currency"
+        ],
+        "title": "ConvertedDocument"
+      },
+      "ConvertedOffer": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Наименование КП"
+          },
+          "purchase_total": {
+            "type": "number",
+            "title": "Purchase Total",
+            "description": "Закупка всей партии без доставки, руб."
+          },
+          "revenue_min": {
+            "type": "number",
+            "title": "Revenue Min",
+            "description": "Выручка при нижней цене, руб."
+          },
+          "revenue_max": {
+            "type": "number",
+            "title": "Revenue Max",
+            "description": "Выручка при верхней цене, руб."
+          },
+          "profit_min": {
+            "type": "number",
+            "title": "Profit Min",
+            "description": "Прибыль при нижней цене, руб."
+          },
+          "profit_max": {
+            "type": "number",
+            "title": "Profit Max",
+            "description": "Прибыль при верхней цене, руб."
+          },
+          "margin_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Margin Min",
+            "description": "Рентабельность при нижней цене, %. При нулевой выручке — null"
+          },
+          "margin_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Margin Max",
+            "description": "Рентабельность при верхней цене, %. При нулевой выручке — null"
+          },
+          "sale_min_with_vat": {
+            "type": "number",
+            "title": "Sale Min With Vat",
+            "description": "Нижняя цена за единицу с НДС 22%, руб."
+          },
+          "sale_max_with_vat": {
+            "type": "number",
+            "title": "Sale Max With Vat",
+            "description": "Верхняя цена за единицу с НДС 22%, руб."
+          },
+          "risk": {
+            "type": "string",
+            "enum": [
+              "Убыток во всех сценариях",
+              "Возможен убыток",
+              "Убыток не прогнозируется"
+            ],
+            "title": "Risk",
+            "description": "Оценка риска в заданном диапазоне"
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "RUB",
+              "USD",
+              "EUR",
+              "CNY",
+              "KZT"
+            ],
+            "title": "Currency",
+            "description": "Исходная валюта КП"
+          },
+          "purchase_rub": {
+            "type": "number",
+            "title": "Purchase Rub",
+            "description": "Закупка за единицу после пересчёта, руб."
+          },
+          "sale_min_rub": {
+            "type": "number",
+            "title": "Sale Min Rub",
+            "description": "Нижняя цена за единицу после пересчёта, руб."
+          },
+          "sale_max_rub": {
+            "type": "number",
+            "title": "Sale Max Rub",
+            "description": "Верхняя цена за единицу после пересчёта, руб."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "purchase_total",
+          "revenue_min",
+          "revenue_max",
+          "profit_min",
+          "profit_max",
+          "margin_min",
+          "margin_max",
+          "sale_min_with_vat",
+          "sale_max_with_vat",
+          "risk",
+          "currency",
+          "purchase_rub",
+          "sale_min_rub",
+          "sale_max_rub"
+        ],
+        "title": "ConvertedOffer"
+      },
+      "CurrencyDocument": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Название КП или поставщика"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Line"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Items",
+            "description": "Позиции одного КП в порядке ввода"
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "RUB",
+              "USD",
+              "EUR",
+              "CNY",
+              "KZT"
+            ],
+            "title": "Currency",
+            "description": "Общая валюта всех позиций предложения"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "items",
+          "currency"
+        ],
+        "title": "CurrencyDocument"
+      },
+      "CurrencyInput": {
+        "properties": {
+          "on_date": {
+            "type": "string",
+            "format": "date",
+            "title": "On Date",
+            "description": "Дата сравнения в формате ГГГГ-ММ-ДД",
+            "examples": [
+              "2025-01-15"
+            ]
+          },
+          "offers": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/CurrencyOffer"
+                },
+                {
+                  "$ref": "#/components/schemas/CurrencyDocument"
+                }
+              ]
+            },
+            "type": "array",
+            "maxItems": 100,
+            "minItems": 2,
+            "title": "Offers",
+            "description": "КП с разными названиями"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "on_date",
+          "offers"
+        ],
+        "title": "CurrencyInput"
+      },
+      "CurrencyOffer": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Название варианта КП",
+            "examples": [
+              "КП №1"
+            ]
+          },
+          "purchase_price": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,10}|(?=[\\d.]{1,13}0*$)\\d{0,10}\\.\\d{0,2}0*$)"
+              }
+            ],
+            "title": "Purchase Price",
+            "description": "Закупка за единицу, руб. без НДС",
+            "examples": [
+              1000
+            ]
+          },
+          "sale_min": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,10}|(?=[\\d.]{1,13}0*$)\\d{0,10}\\.\\d{0,2}0*$)"
+              }
+            ],
+            "title": "Sale Min",
+            "description": "Нижняя цена продажи за единицу без НДС",
+            "examples": [
+              1200
+            ]
+          },
+          "sale_max": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,10}|(?=[\\d.]{1,13}0*$)\\d{0,10}\\.\\d{0,2}0*$)"
+              }
+            ],
+            "title": "Sale Max",
+            "description": "Верхняя цена продажи, не ниже sale_min",
+            "examples": [
+              1500
+            ]
+          },
+          "quantity": {
+            "type": "integer",
+            "maximum": 1000000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Quantity",
+            "description": "Количество единиц в партии",
+            "examples": [
+              2
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "RUB",
+              "USD",
+              "EUR",
+              "CNY",
+              "KZT"
+            ],
+            "title": "Currency",
+            "description": "Общая валюта всех трёх цен этого КП",
+            "examples": [
+              "USD"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "purchase_price",
+          "sale_min",
+          "sale_max",
+          "quantity",
+          "currency"
+        ],
+        "title": "CurrencyOffer"
+      },
+      "CurrencyResult": {
+        "properties": {
+          "offers_count": {
+            "type": "integer",
+            "title": "Offers Count",
+            "description": "Количество сравниваемых вариантов"
+          },
+          "recommended_offers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Recommended Offers",
+            "description": "Названия лидеров. Если все допускают убыток, список пуст"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "description": "Основание рекомендации или отказа"
+          },
+          "ranking": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ConvertedOffer"
+                },
+                {
+                  "$ref": "#/components/schemas/ConvertedDocument"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Ranking",
+            "description": "Рейтинг после приведения цен к рублям"
+          },
+          "on_date": {
+            "type": "string",
+            "format": "date",
+            "title": "On Date",
+            "description": "Запрошенная дата"
+          },
+          "rate_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Date",
+            "description": "Дата курсов ЦБ. Для запроса только в RUB — null"
+          },
+          "rates": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Rates",
+            "description": "Применённые курсы в рублях за единицу"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "Банк России",
+              "Только RUB"
+            ],
+            "title": "Source",
+            "description": "Источник конвертации"
+          }
+        },
+        "type": "object",
+        "required": [
+          "offers_count",
+          "recommended_offers",
+          "reason",
+          "ranking",
+          "on_date",
+          "rate_date",
+          "rates",
+          "source"
+        ],
+        "title": "CurrencyResult"
+      },
+      "Document": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Название КП или поставщика"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Line"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Items",
+            "description": "Позиции одного КП в порядке ввода"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "items"
+        ],
+        "title": "Document"
+      },
+      "DocumentResult": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Наименование КП"
+          },
+          "purchase_total": {
+            "type": "number",
+            "title": "Purchase Total",
+            "description": "Закупка всей партии без доставки, руб."
+          },
+          "revenue_min": {
+            "type": "number",
+            "title": "Revenue Min",
+            "description": "Выручка при нижней цене, руб."
+          },
+          "revenue_max": {
+            "type": "number",
+            "title": "Revenue Max",
+            "description": "Выручка при верхней цене, руб."
+          },
+          "profit_min": {
+            "type": "number",
+            "title": "Profit Min",
+            "description": "Прибыль при нижней цене, руб."
+          },
+          "profit_max": {
+            "type": "number",
+            "title": "Profit Max",
+            "description": "Прибыль при верхней цене, руб."
+          },
+          "margin_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Margin Min",
+            "description": "Рентабельность при нижней цене, %. При нулевой выручке — null"
+          },
+          "margin_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Margin Max",
+            "description": "Рентабельность при верхней цене, %. При нулевой выручке — null"
+          },
+          "risk": {
+            "type": "string",
+            "title": "Risk",
+            "description": "Риск по сумме всего КП"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LineResult"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Items",
+            "description": "Цены, суммы, прибыль, рентабельность и риск каждой позиции"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "purchase_total",
+          "revenue_min",
+          "revenue_max",
+          "profit_min",
+          "profit_max",
+          "margin_min",
+          "margin_max",
+          "risk",
+          "items"
+        ],
+        "title": "DocumentResult"
+      },
+      "Error": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "title": "Detail",
+            "description": "Причина ошибки на русском языке"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "Error"
+      },
+      "Line": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Наименование товара",
+            "examples": [
+              "Баббит Б83"
+            ]
+          },
+          "purchase_price": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,10}|(?=[\\d.]{1,13}0*$)\\d{0,10}\\.\\d{0,2}0*$)"
+              }
+            ],
+            "title": "Purchase Price",
+            "description": "Закупка за единицу без НДС"
+          },
+          "sale_min": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,10}|(?=[\\d.]{1,13}0*$)\\d{0,10}\\.\\d{0,2}0*$)"
+              }
+            ],
+            "title": "Sale Min",
+            "description": "Нижняя цена продажи за единицу без НДС",
+            "examples": [
+              1200
+            ]
+          },
+          "sale_max": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,10}|(?=[\\d.]{1,13}0*$)\\d{0,10}\\.\\d{0,2}0*$)"
+              }
+            ],
+            "title": "Sale Max",
+            "description": "Верхняя цена продажи, не ниже sale_min",
+            "examples": [
+              1500
+            ]
+          },
+          "quantity": {
+            "type": "integer",
+            "maximum": 1000000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Quantity",
+            "description": "Количество единиц в партии",
+            "examples": [
+              2
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "purchase_price",
+          "sale_min",
+          "sale_max",
+          "quantity"
+        ],
+        "title": "Line",
+        "description": "Товарная позиция. Три цены заданы за единицу в валюте КП."
+      },
+      "LineResult": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Наименование КП"
+          },
+          "purchase_total": {
+            "type": "number",
+            "title": "Purchase Total",
+            "description": "Закупка всей партии без доставки, руб."
+          },
+          "revenue_min": {
+            "type": "number",
+            "title": "Revenue Min",
+            "description": "Выручка при нижней цене, руб."
+          },
+          "revenue_max": {
+            "type": "number",
+            "title": "Revenue Max",
+            "description": "Выручка при верхней цене, руб."
+          },
+          "profit_min": {
+            "type": "number",
+            "title": "Profit Min",
+            "description": "Прибыль при нижней цене, руб."
+          },
+          "profit_max": {
+            "type": "number",
+            "title": "Profit Max",
+            "description": "Прибыль при верхней цене, руб."
+          },
+          "margin_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Margin Min",
+            "description": "Рентабельность при нижней цене, %. При нулевой выручке — null"
+          },
+          "margin_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Margin Max",
+            "description": "Рентабельность при верхней цене, %. При нулевой выручке — null"
+          },
+          "sale_min_with_vat": {
+            "type": "number",
+            "title": "Sale Min With Vat",
+            "description": "Нижняя цена за единицу с НДС 22%, руб."
+          },
+          "sale_max_with_vat": {
+            "type": "number",
+            "title": "Sale Max With Vat",
+            "description": "Верхняя цена за единицу с НДС 22%, руб."
+          },
+          "risk": {
+            "type": "string",
+            "enum": [
+              "Убыток во всех сценариях",
+              "Возможен убыток",
+              "Убыток не прогнозируется"
+            ],
+            "title": "Risk",
+            "description": "Оценка риска в заданном диапазоне"
+          },
+          "quantity": {
+            "type": "integer",
+            "title": "Quantity",
+            "description": "Количество единиц этой позиции"
+          },
+          "purchase_price": {
+            "type": "number",
+            "title": "Purchase Price",
+            "description": "Закупка за единицу, руб."
+          },
+          "sale_min": {
+            "type": "number",
+            "title": "Sale Min",
+            "description": "Нижняя цена за единицу, руб."
+          },
+          "sale_max": {
+            "type": "number",
+            "title": "Sale Max",
+            "description": "Верхняя цена за единицу, руб."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "purchase_total",
+          "revenue_min",
+          "revenue_max",
+          "profit_min",
+          "profit_max",
+          "margin_min",
+          "margin_max",
+          "sale_min_with_vat",
+          "sale_max_with_vat",
+          "risk",
+          "quantity",
+          "purchase_price",
+          "sale_min",
+          "sale_max"
+        ],
+        "title": "LineResult"
+      },
+      "Message": {
+        "properties": {
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "Сообщение о работе текущего API"
+          }
+        },
+        "type": "object",
+        "required": [
+          "message"
+        ],
+        "title": "Message"
+      },
+      "OfferInput": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Название варианта КП",
+            "examples": [
+              "КП №1"
+            ]
+          },
+          "purchase_price": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,10}|(?=[\\d.]{1,13}0*$)\\d{0,10}\\.\\d{0,2}0*$)"
+              }
+            ],
+            "title": "Purchase Price",
+            "description": "Закупка за единицу, руб. без НДС",
+            "examples": [
+              1000
+            ]
+          },
+          "sale_min": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,10}|(?=[\\d.]{1,13}0*$)\\d{0,10}\\.\\d{0,2}0*$)"
+              }
+            ],
+            "title": "Sale Min",
+            "description": "Нижняя цена продажи за единицу без НДС",
+            "examples": [
+              1200
+            ]
+          },
+          "sale_max": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,10}|(?=[\\d.]{1,13}0*$)\\d{0,10}\\.\\d{0,2}0*$)"
+              }
+            ],
+            "title": "Sale Max",
+            "description": "Верхняя цена продажи, не ниже sale_min",
+            "examples": [
+              1500
+            ]
+          },
+          "quantity": {
+            "type": "integer",
+            "maximum": 1000000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Quantity",
+            "description": "Количество единиц в партии",
+            "examples": [
+              2
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "purchase_price",
+          "sale_min",
+          "sale_max",
+          "quantity"
+        ],
+        "title": "OfferInput"
+      },
+      "OfferResult": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Наименование КП"
+          },
+          "purchase_total": {
+            "type": "number",
+            "title": "Purchase Total",
+            "description": "Закупка всей партии без доставки, руб."
+          },
+          "revenue_min": {
+            "type": "number",
+            "title": "Revenue Min",
+            "description": "Выручка при нижней цене, руб."
+          },
+          "revenue_max": {
+            "type": "number",
+            "title": "Revenue Max",
+            "description": "Выручка при верхней цене, руб."
+          },
+          "profit_min": {
+            "type": "number",
+            "title": "Profit Min",
+            "description": "Прибыль при нижней цене, руб."
+          },
+          "profit_max": {
+            "type": "number",
+            "title": "Profit Max",
+            "description": "Прибыль при верхней цене, руб."
+          },
+          "margin_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Margin Min",
+            "description": "Рентабельность при нижней цене, %. При нулевой выручке — null"
+          },
+          "margin_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Margin Max",
+            "description": "Рентабельность при верхней цене, %. При нулевой выручке — null"
+          },
+          "sale_min_with_vat": {
+            "type": "number",
+            "title": "Sale Min With Vat",
+            "description": "Нижняя цена за единицу с НДС 22%, руб."
+          },
+          "sale_max_with_vat": {
+            "type": "number",
+            "title": "Sale Max With Vat",
+            "description": "Верхняя цена за единицу с НДС 22%, руб."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "purchase_total",
+          "revenue_min",
+          "revenue_max",
+          "profit_min",
+          "profit_max",
+          "margin_min",
+          "margin_max",
+          "sale_min_with_vat",
+          "sale_max_with_vat"
+        ],
+        "title": "OfferResult"
+      },
+      "RankedOffer": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Наименование КП"
+          },
+          "purchase_total": {
+            "type": "number",
+            "title": "Purchase Total",
+            "description": "Закупка всей партии без доставки, руб."
+          },
+          "revenue_min": {
+            "type": "number",
+            "title": "Revenue Min",
+            "description": "Выручка при нижней цене, руб."
+          },
+          "revenue_max": {
+            "type": "number",
+            "title": "Revenue Max",
+            "description": "Выручка при верхней цене, руб."
+          },
+          "profit_min": {
+            "type": "number",
+            "title": "Profit Min",
+            "description": "Прибыль при нижней цене, руб."
+          },
+          "profit_max": {
+            "type": "number",
+            "title": "Profit Max",
+            "description": "Прибыль при верхней цене, руб."
+          },
+          "margin_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Margin Min",
+            "description": "Рентабельность при нижней цене, %. При нулевой выручке — null"
+          },
+          "margin_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Margin Max",
+            "description": "Рентабельность при верхней цене, %. При нулевой выручке — null"
+          },
+          "sale_min_with_vat": {
+            "type": "number",
+            "title": "Sale Min With Vat",
+            "description": "Нижняя цена за единицу с НДС 22%, руб."
+          },
+          "sale_max_with_vat": {
+            "type": "number",
+            "title": "Sale Max With Vat",
+            "description": "Верхняя цена за единицу с НДС 22%, руб."
+          },
+          "risk": {
+            "type": "string",
+            "enum": [
+              "Убыток во всех сценариях",
+              "Возможен убыток",
+              "Убыток не прогнозируется"
+            ],
+            "title": "Risk",
+            "description": "Оценка риска в заданном диапазоне"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "purchase_total",
+          "revenue_min",
+          "revenue_max",
+          "profit_min",
+          "profit_max",
+          "margin_min",
+          "margin_max",
+          "sale_min_with_vat",
+          "sale_max_with_vat",
+          "risk"
+        ],
+        "title": "RankedOffer"
+      },
+      "Rates": {
+        "properties": {
+          "rate_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Rate Date",
+            "description": "Фактическая дата котировок из ответа Банка России"
+          },
+          "rates": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Rates",
+            "description": "Рубли за одну единицу валюты, включая RUB = 1"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rate_date",
+          "rates"
+        ],
+        "title": "Rates"
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Состояние",
+      "description": "Проверка основного API"
+    },
+    {
+      "name": "Расчёты",
+      "description": "Ручной ввод в JSON"
+    },
+    {
+      "name": "Excel",
+      "description": "Загрузка файла .xlsx"
+    },
+    {
+      "name": "Валюты",
+      "description": "Курсы Банка России и сравнение в рублях"
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Сравнение КП · Анализ предложений</title>
+  <link rel="stylesheet" href="style.css?v=21">
+  <script defer src="config.js"></script>
+  <script defer src="app.js?v=21"></script>
+</head>
+<body>
+<header><div class="wrap top">
+  <div class="logo"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#14685c"/><path d="M8 23v-6m8 6V12m8 11V7" stroke="#d7f0c1" stroke-width="4"/></svg>Анализ предложений</div>
+  <div class="actions"><span id="status" role="status">Проверка API…</span><a id="docs" target="_blank" rel="noopener">Swagger UI</a></div>
+</div></header>
+<main class="wrap">
+  <div class="intro"><div><h1 id="heading">Сравнение КП</h1>
+    <p id="subtitle">Цены за единицу в рублях без НДС. Ставка в модели — 22%.</p></div>
+    <nav aria-label="Варианты расчёта">
+      <button data-tab="compare" aria-pressed="true">Сравнить</button>
+      <button data-tab="calculate" aria-pressed="false">Одно КП</button>
+      <button data-tab="fx" aria-pressed="false">Валюты</button>
+      <button data-tab="upload" aria-pressed="false">Excel</button>
+    </nav>
+  </div>
+  <form id="form" class="card">
+    <fieldset id="fields">
+    <div class="line"><strong id="label">Исходные данные</strong>
+      <button id="legacy" type="button" class="link">Пример из №3</button>
+      <div id="options" hidden><label class="check">Дата курса<input type="date" id="day" min="2020-01-01"></label>
+      <button class="ghost" type="button" id="rates">Показать курсы ЦБ</button></div>
+    </div>
+    <div id="inputRows">
+
+      <div id="rows"></div>
+    </div>
+    <div id="excel" hidden>
+      <p>Одна строка — один товар. Для всех позиций одного КП повтори его название в столбце A. Цены в рублях без НДС.</p>
+      <p><a href="offers_items.xlsx" download>Скачать образец с двумя КП</a> (offers_items.xlsx). Подойдёт и прежний test_offers.xlsx. До 2 МиБ.</p>
+      <input type="file" id="file" accept=".xlsx" aria-label="Файл Excel">
+    </div>
+    <div class="bottom">
+      <button id="add" type="button" class="ghost">＋ Добавить КП</button>
+      <button id="reset" type="button" class="link">Вернуть пример</button>
+      <button id="submit" class="primary">Сравнить КП</button>
+    </div>
+    <div id="info" hidden></div>
+    </fieldset>
+  </form>
+  <div role="alert" id="error" hidden></div>
+  <section id="out" class="card" aria-live="polite" hidden></section>
+  <details id="trace" hidden><summary id="summary"></summary><pre id="json"></pre></details>
+  <footer>Решение принимает менеджер. Расчёт учитывает только указанные затраты.</footer>
+</main>
+</body></html>
