@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KP Analytics</title>
+  <link rel="stylesheet" href="style.css?v=22">
+  <script defer src="config.js"></script>
+  <script defer src="app.js?v=22"></script>
+</head>
+<body>
+  <div id="workspace" class="workspace">
+    <aside class="sidebar">
+      <div>
+        <a class="brand" href="#upload">KP Analytics</a>
+        <p>Аналитика коммерческих предложений</p>
+        <nav aria-label="Разделы">
+          <button type="button" data-view="upload" aria-current="page">Загрузка Excel</button>
+          <button type="button" data-view="archive">Архив и сравнение КП</button>
+        </nav>
+      </div>
+      <a id="swagger" class="swagger" target="_blank" rel="noopener">Swagger UI</a>
+    </aside>
+
+    <main>
+      <div class="topline">
+        <h1 id="page-title">Загрузка коммерческих предложений</h1>
+        <span id="api-status" role="status">Проверяем API</span>
+      </div>
+      <p id="page-subtitle" class="subtitle">Загрузи файл с позициями, чтобы рассчитать прибыль и валютный риск.</p>
+      <div id="storage-error" class="message error" role="alert" hidden></div>
+
+      <section id="upload" aria-label="Загрузка Excel">
+        <form class="card upload-card" id="import-form">
+          <div class="section-top">
+            <h2>Файл Excel</h2>
+            <a class="button secondary" href="./kp_template.xlsx" download>Скачать шаблон</a>
+          </div>
+          <div id="drop-zone" class="drop-zone">
+            <input id="file" type="file" accept=".xlsx" hidden>
+            <strong id="file-label">Перетащи файл сюда</strong>
+            <span>.xlsx до 2 МиБ</span>
+            <button type="button" class="button secondary" id="choose">Выбрать файл</button>
+          </div>
+          <div class="import-controls">
+            <label class="date-label">Дата курса
+              <input type="date" id="rate-date" min="2020-01-01" required>
+            </label>
+            <button type="button" class="button secondary" id="show-rates">Показать курсы ЦБ</button>
+            <button class="button primary" id="analyze-file" disabled>Рассчитать и проанализировать</button>
+          </div>
+          <p class="hint">Повтори название КП для каждой его позиции. Скидка и расходы задаются на листе «Условия КП». <a href="./offers_items.xlsx" download>Рублёвый пример</a></p>
+          <div class="message info" id="rate-info" role="status" hidden></div>
+          <div class="message error" id="upload-error" role="alert" hidden></div>
+        </form>
+        <section class="card" id="preview" aria-label="Результаты анализа" hidden>
+          <div class="section-top">
+            <h2>Результаты анализа</h2>
+            <button type="button" class="button primary" id="save-all">Сохранить КП в архив</button>
+          </div>
+          <p class="hint" id="preview-basis"></p>
+          <div id="preview-table"></div>
+          <p class="message info" id="save-status" role="status" hidden></p>
+        </section>
+        <details id="trace" class="card trace" hidden>
+          <summary id="trace-title">Запрос и ответ API</summary>
+          <pre id="trace-data"></pre>
+        </details>
+      </section>
+
+      <section id="archive" aria-label="Архив и сравнение КП" hidden>
+        <div class="card">
+          <div class="section-top">
+            <h2>Сохранённые предложения</h2>
+            <button type="button" class="button secondary" id="refresh">Обновить</button>
+          </div>
+          <div id="saved-table"></div>
+          <div class="archive-controls">
+            <button type="button" class="button primary" id="compare" disabled>Сравнить выбранные КП</button>
+            <p class="hint" id="selection" aria-live="polite"></p>
+          </div>
+          <p class="hint">Архив доступен в этом браузере. Для переноса на другой компьютер сохрани исходный Excel.</p>
+        </div>
+        <section id="comparison" aria-label="Результаты сравнения" hidden></section>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="quote-detail" aria-labelledby="detail-title">
+    <div class="section-top dialog-heading">
+      <h2 id="detail-title">Предложение</h2>
+      <div class="actions">
+        <button type="button" class="button secondary" id="detail-print">Печать КП</button>
+        <button type="button" class="button secondary" id="detail-close">Закрыть</button>
+      </div>
+    </div>
+    <div id="detail-body"></div>
+  </dialog>
+
+  <section id="print-view" aria-label="Печатная версия коммерческого предложения" hidden>
+    <div class="print-toolbar">
+      <button type="button" class="button primary" id="print">Печать / Сохранить PDF</button>
+      <button type="button" class="button secondary" id="print-back">Вернуться</button>
+    </div>
+    <article id="print-document" class="print-document"></article>
+  </section>
+</body>
+</html>

@@ -1,0 +1,177 @@
+{
+  "info": {
+    "name": "KP Analytics — анализ Excel",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Запустите start.py. Для каждого запроса при необходимости повторно выберите файл в Body → form-data. В D01 используются реальные курсы Банка России на 15.01.2025."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8000",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "D01 Три КП из нового шаблона",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/api/analyze-excel?on_date=2025-01-15",
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "file",
+              "type": "file",
+              "src": "kp_template.xlsx"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Время меньше 15000 мс\", () => pm.expect(pm.response.responseTime).to.be.below(15000));",
+              "{",
+              "  const responseBody = pm.response.json();",
+              "  pm.test(\"Применены курсы Банка России на 15.01.2025\", () => {",
+              "    pm.expect(responseBody.source).to.eql(\"Банк России\");",
+              "    pm.expect(responseBody.rate_date).to.eql(\"2025-01-15\");",
+              "    pm.expect(responseBody.rates).to.deep.equal({RUB: 1, USD: 103.438, CNY: 13.9486});",
+              "  });",
+              "  pm.test(\"Три КП по три позиции\", () => {",
+              "    pm.expect(responseBody.quotes).to.have.lengthOf(3);",
+              "    pm.expect(responseBody.quotes.map(quote => quote.items.length)).to.deep.equal([3, 3, 3]);",
+              "  });",
+              "  pm.test(\"Сходятся прибыль и сценарий роста курса на 20%\", () => {",
+              "    pm.expect(responseBody.quotes.map(quote => quote.profit)).to.deep.equal([69833.83, 23149.23, -17460.68]);",
+              "    pm.expect(responseBody.quotes.map(quote => quote.scenarios[2].profit)).to.deep.equal([37783, -14700.92, -58523.81]);",
+              "    pm.expect(responseBody.quotes[0].items[0].gross_profit).to.eql(53286.96);",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "D02 Прежний рублёвый шаблон",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/api/analyze-excel?on_date=2025-01-15",
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "file",
+              "type": "file",
+              "src": "offers_items.xlsx"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Время меньше 5000 мс\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+              "{",
+              "  const responseBody = pm.response.json();",
+              "  pm.test(\"Минимальная цена и расчёт без валютной конвертации\", () => {",
+              "    pm.expect(responseBody.basis).to.eql(\"minimum\");",
+              "    pm.expect(responseBody.source).to.eql(\"Только RUB\");",
+              "    pm.expect(responseBody.rate_date).to.eql(null);",
+              "  });",
+              "  pm.test(\"Два КП по три позиции с ожидаемой прибылью\", () => {",
+              "    pm.expect(responseBody.quotes.map(quote => quote.items.length)).to.deep.equal([3, 3]);",
+              "    pm.expect(responseBody.quotes.map(quote => quote.profit)).to.deep.equal([80000, 92500]);",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "D03 Неверные заголовки Excel",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/api/analyze-excel?on_date=2025-01-15",
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "file",
+              "type": "file",
+              "src": "tests/bad_headers.xlsx"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Время меньше 5000 мс\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+              "{",
+              "  const responseBody = pm.response.json();",
+              "  pm.test(\"Сообщение об ошибке заголовков\", () => {",
+              "    pm.expect(responseBody.detail).to.eql(\"Неверные заголовки таблицы\");",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "D04 Файл другого формата",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/api/analyze-excel?on_date=2025-01-15",
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "file",
+              "type": "file",
+              "src": "requirements.txt"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Время меньше 5000 мс\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+              "{",
+              "  const responseBody = pm.response.json();",
+              "  pm.test(\"Сообщение о допустимом формате\", () => {",
+              "    pm.expect(responseBody.detail).to.include(\".xlsx\");",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

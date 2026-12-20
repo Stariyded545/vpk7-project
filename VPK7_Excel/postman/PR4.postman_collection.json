@@ -1,0 +1,720 @@
+{
+  "info": {
+    "name": "Практическая 4 — основной API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8000",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "A01 Доступность",
+      "request": {
+        "url": "{{baseUrl}}/",
+        "method": "GET",
+        "header": [],
+        "description": "Ожидается HTTP 200.\n\n```json\n{\n  \"message\": \"Сервис поддержки принятия решений работает!\"\n}\n```"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test(\"Время меньше 5000 мс\", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });",
+              "pm.test(\"Тело ответа совпадает\", function () {",
+              "  const expected = {",
+              "  \"message\": \"Сервис поддержки принятия решений работает!\"",
+              "};",
+              "  pm.expect(pm.response.json()).to.eql(expected);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "A02 Расчёт КП №1",
+      "request": {
+        "url": "{{baseUrl}}/api/calculate",
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"КП №1\",\n  \"purchase_price\": 1000,\n  \"sale_min\": 1200,\n  \"sale_max\": 1500,\n  \"quantity\": 2\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "Ожидается HTTP 200.\n\n```json\n{\n  \"name\": \"КП №1\",\n  \"purchase_total\": 2000,\n  \"revenue_min\": 2400,\n  \"revenue_max\": 3000,\n  \"profit_min\": 400,\n  \"profit_max\": 1000,\n  \"margin_min\": 16.67,\n  \"margin_max\": 33.33,\n  \"sale_min_with_vat\": 1464,\n  \"sale_max_with_vat\": 1830\n}\n```"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test(\"Время меньше 5000 мс\", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });",
+              "pm.test(\"Тело ответа совпадает\", function () {",
+              "  const expected = {",
+              "  \"name\": \"КП №1\",",
+              "  \"purchase_total\": 2000,",
+              "  \"revenue_min\": 2400,",
+              "  \"revenue_max\": 3000,",
+              "  \"profit_min\": 400,",
+              "  \"profit_max\": 1000,",
+              "  \"margin_min\": 16.67,",
+              "  \"margin_max\": 33.33,",
+              "  \"sale_min_with_vat\": 1464,",
+              "  \"sale_max_with_vat\": 1830",
+              "};",
+              "  pm.expect(pm.response.json()).to.eql(expected);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "A03 Нулевая выручка",
+      "request": {
+        "url": "{{baseUrl}}/api/calculate",
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"КП №1\",\n  \"purchase_price\": 1000,\n  \"sale_min\": 0,\n  \"sale_max\": 1500,\n  \"quantity\": 2\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "Ожидается HTTP 200.\n\n```json\n{\n  \"name\": \"КП №1\",\n  \"purchase_total\": 2000,\n  \"revenue_min\": 0,\n  \"revenue_max\": 3000,\n  \"profit_min\": -2000,\n  \"profit_max\": 1000,\n  \"margin_min\": null,\n  \"margin_max\": 33.33,\n  \"sale_min_with_vat\": 0,\n  \"sale_max_with_vat\": 1830\n}\n```"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test(\"Время меньше 5000 мс\", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });",
+              "pm.test(\"Тело ответа совпадает\", function () {",
+              "  const expected = {",
+              "  \"name\": \"КП №1\",",
+              "  \"purchase_total\": 2000,",
+              "  \"revenue_min\": 0,",
+              "  \"revenue_max\": 3000,",
+              "  \"profit_min\": -2000,",
+              "  \"profit_max\": 1000,",
+              "  \"margin_min\": null,",
+              "  \"margin_max\": 33.33,",
+              "  \"sale_min_with_vat\": 0,",
+              "  \"sale_max_with_vat\": 1830",
+              "};",
+              "  pm.expect(pm.response.json()).to.eql(expected);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "A04 Границы перепутаны",
+      "request": {
+        "url": "{{baseUrl}}/api/calculate",
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"КП №1\",\n  \"purchase_price\": 1000,\n  \"sale_min\": 1600,\n  \"sale_max\": 1500,\n  \"quantity\": 2\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "Ожидается HTTP 400.\n\n```json\n{\n  \"detail\": \"Минимальная цена выше максимальной\"\n}\n```"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });",
+              "pm.test(\"Время меньше 5000 мс\", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });",
+              "pm.test(\"Тело ответа совпадает\", function () {",
+              "  const expected = {",
+              "  \"detail\": \"Минимальная цена выше максимальной\"",
+              "};",
+              "  pm.expect(pm.response.json()).to.eql(expected);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "A05 Ноль единиц",
+      "request": {
+        "url": "{{baseUrl}}/api/calculate",
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"КП №1\",\n  \"purchase_price\": 1000,\n  \"sale_min\": 1200,\n  \"sale_max\": 1500,\n  \"quantity\": 0\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "Ожидается HTTP 422.\n\n```json\n{\n  \"detail\": \"Проверьте поле quantity\"\n}\n```"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 422\", function () { pm.response.to.have.status(422); });",
+              "pm.test(\"Время меньше 5000 мс\", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });",
+              "pm.test(\"Тело ответа совпадает\", function () {",
+              "  const expected = {",
+              "  \"detail\": \"Проверьте поле quantity\"",
+              "};",
+              "  pm.expect(pm.response.json()).to.eql(expected);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "A06 Отрицательная закупка",
+      "request": {
+        "url": "{{baseUrl}}/api/calculate",
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"КП №1\",\n  \"purchase_price\": -1,\n  \"sale_min\": 1200,\n  \"sale_max\": 1500,\n  \"quantity\": 2\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "Ожидается HTTP 422.\n\n```json\n{\n  \"detail\": \"Проверьте поле purchase_price\"\n}\n```"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 422\", function () { pm.response.to.have.status(422); });",
+              "pm.test(\"Время меньше 5000 мс\", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });",
+              "pm.test(\"Тело ответа совпадает\", function () {",
+              "  const expected = {",
+              "  \"detail\": \"Проверьте поле purchase_price\"",
+              "};",
+              "  pm.expect(pm.response.json()).to.eql(expected);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "A07 Рейтинг трёх КП",
+      "request": {
+        "url": "{{baseUrl}}/api/compare",
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"offers\": [\n    {\n      \"name\": \"КП №1\",\n      \"purchase_price\": 1000,\n      \"sale_min\": 1200,\n      \"sale_max\": 1500,\n      \"quantity\": 2\n    },\n    {\n      \"name\": \"КП №2\",\n      \"purchase_price\": 900,\n      \"sale_min\": 1150,\n      \"sale_max\": 1300,\n      \"quantity\": 2\n    },\n    {\n      \"name\": \"КП №3\",\n      \"purchase_price\": 1000,\n      \"sale_min\": 900,\n      \"sale_max\": 1700,\n      \"quantity\": 2\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "Ожидается HTTP 200.\n\n```json\n{\n  \"offers_count\": 3,\n  \"recommended_offers\": [\n    \"КП №2\"\n  ],\n  \"reason\": \"Наибольшая минимальная прибыль с учётом рентабельности продаж\",\n  \"ranking\": [\n    {\n      \"name\": \"КП №2\",\n      \"purchase_total\": 1800,\n      \"revenue_min\": 2300,\n      \"revenue_max\": 2600,\n      \"profit_min\": 500,\n      \"profit_max\": 800,\n      \"margin_min\": 21.74,\n      \"margin_max\": 30.77,\n      \"sale_min_with_vat\": 1403,\n      \"sale_max_with_vat\": 1586,\n      \"risk\": \"Убыток не прогнозируется\"\n    },\n    {\n      \"name\": \"КП №1\",\n      \"purchase_total\": 2000,\n      \"revenue_min\": 2400,\n      \"revenue_max\": 3000,\n      \"profit_min\": 400,\n      \"profit_max\": 1000,\n      \"margin_min\": 16.67,\n      \"margin_max\": 33.33,\n      \"sale_min_with_vat\": 1464,\n      \"sale_max_with_vat\": 1830,\n      \"risk\": \"Убыток не прогнозируется\"\n    },\n    {\n      \"name\": \"КП №3\",\n      \"purchase_total\": 2000,\n      \"revenue_min\": 1800,\n      \"revenue_max\": 3400,\n      \"profit_min\": -200,\n      \"profit_max\": 1400,\n      \"margin_min\": -11.11,\n      \"margin_max\": 41.18,\n      \"sale_min_with_vat\": 1098,\n      \"sale_max_with_vat\": 2074,\n      \"risk\": \"Возможен убыток\"\n    }\n  ]\n}\n```"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test(\"Время меньше 5000 мс\", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });",
+              "pm.test(\"Тело ответа совпадает\", function () {",
+              "  const expected = {",
+              "  \"offers_count\": 3,",
+              "  \"recommended_offers\": [",
+              "    \"КП №2\"",
+              "  ],",
+              "  \"reason\": \"Наибольшая минимальная прибыль с учётом рентабельности продаж\",",
+              "  \"ranking\": [",
+              "    {",
+              "      \"name\": \"КП №2\",",
+              "      \"purchase_total\": 1800,",
+              "      \"revenue_min\": 2300,",
+              "      \"revenue_max\": 2600,",
+              "      \"profit_min\": 500,",
+              "      \"profit_max\": 800,",
+              "      \"margin_min\": 21.74,",
+              "      \"margin_max\": 30.77,",
+              "      \"sale_min_with_vat\": 1403,",
+              "      \"sale_max_with_vat\": 1586,",
+              "      \"risk\": \"Убыток не прогнозируется\"",
+              "    },",
+              "    {",
+              "      \"name\": \"КП №1\",",
+              "      \"purchase_total\": 2000,",
+              "      \"revenue_min\": 2400,",
+              "      \"revenue_max\": 3000,",
+              "      \"profit_min\": 400,",
+              "      \"profit_max\": 1000,",
+              "      \"margin_min\": 16.67,",
+              "      \"margin_max\": 33.33,",
+              "      \"sale_min_with_vat\": 1464,",
+              "      \"sale_max_with_vat\": 1830,",
+              "      \"risk\": \"Убыток не прогнозируется\"",
+              "    },",
+              "    {",
+              "      \"name\": \"КП №3\",",
+              "      \"purchase_total\": 2000,",
+              "      \"revenue_min\": 1800,",
+              "      \"revenue_max\": 3400,",
+              "      \"profit_min\": -200,",
+              "      \"profit_max\": 1400,",
+              "      \"margin_min\": -11.11,",
+              "      \"margin_max\": 41.18,",
+              "      \"sale_min_with_vat\": 1098,",
+              "      \"sale_max_with_vat\": 2074,",
+              "      \"risk\": \"Возможен убыток\"",
+              "    }",
+              "  ]",
+              "};",
+              "  pm.expect(pm.response.json()).to.eql(expected);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "A08 Два лидера",
+      "request": {
+        "url": "{{baseUrl}}/api/compare",
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"offers\": [\n    {\n      \"name\": \"КП №1\",\n      \"purchase_price\": 1000,\n      \"sale_min\": 1200,\n      \"sale_max\": 1500,\n      \"quantity\": 2\n    },\n    {\n      \"name\": \"КП №4\",\n      \"purchase_price\": 1000,\n      \"sale_min\": 1200,\n      \"sale_max\": 1500,\n      \"quantity\": 2\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "Ожидается HTTP 200.\n\n```json\n{\n  \"offers_count\": 2,\n  \"recommended_offers\": [\n    \"КП №1\",\n    \"КП №4\"\n  ],\n  \"reason\": \"Наибольшая минимальная прибыль с учётом рентабельности продаж\",\n  \"ranking\": [\n    {\n      \"name\": \"КП №1\",\n      \"purchase_total\": 2000,\n      \"revenue_min\": 2400,\n      \"revenue_max\": 3000,\n      \"profit_min\": 400,\n      \"profit_max\": 1000,\n      \"margin_min\": 16.67,\n      \"margin_max\": 33.33,\n      \"sale_min_with_vat\": 1464,\n      \"sale_max_with_vat\": 1830,\n      \"risk\": \"Убыток не прогнозируется\"\n    },\n    {\n      \"name\": \"КП №4\",\n      \"purchase_total\": 2000,\n      \"revenue_min\": 2400,\n      \"revenue_max\": 3000,\n      \"profit_min\": 400,\n      \"profit_max\": 1000,\n      \"margin_min\": 16.67,\n      \"margin_max\": 33.33,\n      \"sale_min_with_vat\": 1464,\n      \"sale_max_with_vat\": 1830,\n      \"risk\": \"Убыток не прогнозируется\"\n    }\n  ]\n}\n```"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test(\"Время меньше 5000 мс\", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });",
+              "pm.test(\"Тело ответа совпадает\", function () {",
+              "  const expected = {",
+              "  \"offers_count\": 2,",
+              "  \"recommended_offers\": [",
+              "    \"КП №1\",",
+              "    \"КП №4\"",
+              "  ],",
+              "  \"reason\": \"Наибольшая минимальная прибыль с учётом рентабельности продаж\",",
+              "  \"ranking\": [",
+              "    {",
+              "      \"name\": \"КП №1\",",
+              "      \"purchase_total\": 2000,",
+              "      \"revenue_min\": 2400,",
+              "      \"revenue_max\": 3000,",
+              "      \"profit_min\": 400,",
+              "      \"profit_max\": 1000,",
+              "      \"margin_min\": 16.67,",
+              "      \"margin_max\": 33.33,",
+              "      \"sale_min_with_vat\": 1464,",
+              "      \"sale_max_with_vat\": 1830,",
+              "      \"risk\": \"Убыток не прогнозируется\"",
+              "    },",
+              "    {",
+              "      \"name\": \"КП №4\",",
+              "      \"purchase_total\": 2000,",
+              "      \"revenue_min\": 2400,",
+              "      \"revenue_max\": 3000,",
+              "      \"profit_min\": 400,",
+              "      \"profit_max\": 1000,",
+              "      \"margin_min\": 16.67,",
+              "      \"margin_max\": 33.33,",
+              "      \"sale_min_with_vat\": 1464,",
+              "      \"sale_max_with_vat\": 1830,",
+              "      \"risk\": \"Убыток не прогнозируется\"",
+              "    }",
+              "  ]",
+              "};",
+              "  pm.expect(pm.response.json()).to.eql(expected);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "A09 Все допускают убыток",
+      "request": {
+        "url": "{{baseUrl}}/api/compare",
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"offers\": [\n    {\n      \"name\": \"КП №3\",\n      \"purchase_price\": 1000,\n      \"sale_min\": 900,\n      \"sale_max\": 1700,\n      \"quantity\": 2\n    },\n    {\n      \"name\": \"КП №1\",\n      \"purchase_price\": 1600,\n      \"sale_min\": 1200,\n      \"sale_max\": 1500,\n      \"quantity\": 2\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "Ожидается HTTP 200.\n\n```json\n{\n  \"offers_count\": 2,\n  \"recommended_offers\": [],\n  \"reason\": \"Все предложения допускают убыток\",\n  \"ranking\": [\n    {\n      \"name\": \"КП №3\",\n      \"purchase_total\": 2000,\n      \"revenue_min\": 1800,\n      \"revenue_max\": 3400,\n      \"profit_min\": -200,\n      \"profit_max\": 1400,\n      \"margin_min\": -11.11,\n      \"margin_max\": 41.18,\n      \"sale_min_with_vat\": 1098,\n      \"sale_max_with_vat\": 2074,\n      \"risk\": \"Возможен убыток\"\n    },\n    {\n      \"name\": \"КП №1\",\n      \"purchase_total\": 3200,\n      \"revenue_min\": 2400,\n      \"revenue_max\": 3000,\n      \"profit_min\": -800,\n      \"profit_max\": -200,\n      \"margin_min\": -33.33,\n      \"margin_max\": -6.67,\n      \"sale_min_with_vat\": 1464,\n      \"sale_max_with_vat\": 1830,\n      \"risk\": \"Убыток во всех сценариях\"\n    }\n  ]\n}\n```"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test(\"Время меньше 5000 мс\", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });",
+              "pm.test(\"Тело ответа совпадает\", function () {",
+              "  const expected = {",
+              "  \"offers_count\": 2,",
+              "  \"recommended_offers\": [],",
+              "  \"reason\": \"Все предложения допускают убыток\",",
+              "  \"ranking\": [",
+              "    {",
+              "      \"name\": \"КП №3\",",
+              "      \"purchase_total\": 2000,",
+              "      \"revenue_min\": 1800,",
+              "      \"revenue_max\": 3400,",
+              "      \"profit_min\": -200,",
+              "      \"profit_max\": 1400,",
+              "      \"margin_min\": -11.11,",
+              "      \"margin_max\": 41.18,",
+              "      \"sale_min_with_vat\": 1098,",
+              "      \"sale_max_with_vat\": 2074,",
+              "      \"risk\": \"Возможен убыток\"",
+              "    },",
+              "    {",
+              "      \"name\": \"КП №1\",",
+              "      \"purchase_total\": 3200,",
+              "      \"revenue_min\": 2400,",
+              "      \"revenue_max\": 3000,",
+              "      \"profit_min\": -800,",
+              "      \"profit_max\": -200,",
+              "      \"margin_min\": -33.33,",
+              "      \"margin_max\": -6.67,",
+              "      \"sale_min_with_vat\": 1464,",
+              "      \"sale_max_with_vat\": 1830,",
+              "      \"risk\": \"Убыток во всех сценариях\"",
+              "    }",
+              "  ]",
+              "};",
+              "  pm.expect(pm.response.json()).to.eql(expected);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "A10 Мало вариантов",
+      "request": {
+        "url": "{{baseUrl}}/api/compare",
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"offers\": [\n    {\n      \"name\": \"КП №1\",\n      \"purchase_price\": 1000,\n      \"sale_min\": 1200,\n      \"sale_max\": 1500,\n      \"quantity\": 2\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "Ожидается HTTP 422.\n\n```json\n{\n  \"detail\": \"Для сравнения нужно от 2 до 100 КП\"\n}\n```"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 422\", function () { pm.response.to.have.status(422); });",
+              "pm.test(\"Время меньше 5000 мс\", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });",
+              "pm.test(\"Тело ответа совпадает\", function () {",
+              "  const expected = {",
+              "  \"detail\": \"Для сравнения нужно от 2 до 100 КП\"",
+              "};",
+              "  pm.expect(pm.response.json()).to.eql(expected);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "A11 Импорт Excel",
+      "request": {
+        "url": "{{baseUrl}}/api/upload",
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "file",
+              "type": "file",
+              "src": "test_offers.xlsx"
+            }
+          ]
+        },
+        "description": "Ожидается HTTP 200.\n\n```json\n{\n  \"offers_count\": 3,\n  \"recommended_offers\": [\n    \"КП №2\"\n  ],\n  \"reason\": \"Наибольшая минимальная прибыль с учётом рентабельности продаж\",\n  \"ranking\": [\n    {\n      \"name\": \"КП №2\",\n      \"purchase_total\": 1800,\n      \"revenue_min\": 2300,\n      \"revenue_max\": 2600,\n      \"profit_min\": 500,\n      \"profit_max\": 800,\n      \"margin_min\": 21.74,\n      \"margin_max\": 30.77,\n      \"sale_min_with_vat\": 1403,\n      \"sale_max_with_vat\": 1586,\n      \"risk\": \"Убыток не прогнозируется\"\n    },\n    {\n      \"name\": \"КП №1\",\n      \"purchase_total\": 2000,\n      \"revenue_min\": 2400,\n      \"revenue_max\": 3000,\n      \"profit_min\": 400,\n      \"profit_max\": 1000,\n      \"margin_min\": 16.67,\n      \"margin_max\": 33.33,\n      \"sale_min_with_vat\": 1464,\n      \"sale_max_with_vat\": 1830,\n      \"risk\": \"Убыток не прогнозируется\"\n    },\n    {\n      \"name\": \"КП №3\",\n      \"purchase_total\": 2000,\n      \"revenue_min\": 1800,\n      \"revenue_max\": 3400,\n      \"profit_min\": -200,\n      \"profit_max\": 1400,\n      \"margin_min\": -11.11,\n      \"margin_max\": 41.18,\n      \"sale_min_with_vat\": 1098,\n      \"sale_max_with_vat\": 2074,\n      \"risk\": \"Возможен убыток\"\n    }\n  ]\n}\n```"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test(\"Время меньше 5000 мс\", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });",
+              "pm.test(\"Тело ответа совпадает\", function () {",
+              "  const expected = {",
+              "  \"offers_count\": 3,",
+              "  \"recommended_offers\": [",
+              "    \"КП №2\"",
+              "  ],",
+              "  \"reason\": \"Наибольшая минимальная прибыль с учётом рентабельности продаж\",",
+              "  \"ranking\": [",
+              "    {",
+              "      \"name\": \"КП №2\",",
+              "      \"purchase_total\": 1800,",
+              "      \"revenue_min\": 2300,",
+              "      \"revenue_max\": 2600,",
+              "      \"profit_min\": 500,",
+              "      \"profit_max\": 800,",
+              "      \"margin_min\": 21.74,",
+              "      \"margin_max\": 30.77,",
+              "      \"sale_min_with_vat\": 1403,",
+              "      \"sale_max_with_vat\": 1586,",
+              "      \"risk\": \"Убыток не прогнозируется\"",
+              "    },",
+              "    {",
+              "      \"name\": \"КП №1\",",
+              "      \"purchase_total\": 2000,",
+              "      \"revenue_min\": 2400,",
+              "      \"revenue_max\": 3000,",
+              "      \"profit_min\": 400,",
+              "      \"profit_max\": 1000,",
+              "      \"margin_min\": 16.67,",
+              "      \"margin_max\": 33.33,",
+              "      \"sale_min_with_vat\": 1464,",
+              "      \"sale_max_with_vat\": 1830,",
+              "      \"risk\": \"Убыток не прогнозируется\"",
+              "    },",
+              "    {",
+              "      \"name\": \"КП №3\",",
+              "      \"purchase_total\": 2000,",
+              "      \"revenue_min\": 1800,",
+              "      \"revenue_max\": 3400,",
+              "      \"profit_min\": -200,",
+              "      \"profit_max\": 1400,",
+              "      \"margin_min\": -11.11,",
+              "      \"margin_max\": 41.18,",
+              "      \"sale_min_with_vat\": 1098,",
+              "      \"sale_max_with_vat\": 2074,",
+              "      \"risk\": \"Возможен убыток\"",
+              "    }",
+              "  ]",
+              "};",
+              "  pm.expect(pm.response.json()).to.eql(expected);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "A12 Неверные заголовки",
+      "request": {
+        "url": "{{baseUrl}}/api/upload",
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "file",
+              "type": "file",
+              "src": "tests/bad_headers.xlsx"
+            }
+          ]
+        },
+        "description": "Ожидается HTTP 400.\n\n```json\n{\n  \"detail\": \"Неверные заголовки таблицы\"\n}\n```"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });",
+              "pm.test(\"Время меньше 5000 мс\", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });",
+              "pm.test(\"Тело ответа совпадает\", function () {",
+              "  const expected = {",
+              "  \"detail\": \"Неверные заголовки таблицы\"",
+              "};",
+              "  pm.expect(pm.response.json()).to.eql(expected);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "A13 Неверный формат",
+      "request": {
+        "url": "{{baseUrl}}/api/upload",
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "file",
+              "type": "file",
+              "src": "requirements.txt"
+            }
+          ]
+        },
+        "description": "Ожидается HTTP 400.\n\n```json\n{\n  \"detail\": \"Необходимо загрузить файл формата .xlsx\"\n}\n```"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });",
+              "pm.test(\"Время меньше 5000 мс\", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });",
+              "pm.test(\"Тело ответа совпадает\", function () {",
+              "  const expected = {",
+              "  \"detail\": \"Необходимо загрузить файл формата .xlsx\"",
+              "};",
+              "  pm.expect(pm.response.json()).to.eql(expected);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "A14 Нет маршрута",
+      "request": {
+        "url": "{{baseUrl}}/api/missing",
+        "method": "GET",
+        "header": [],
+        "description": "Ожидается HTTP 404.\n\n```json\n{\n  \"detail\": \"Not Found\"\n}\n```"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", function () { pm.response.to.have.status(404); });",
+              "pm.test(\"Время меньше 5000 мс\", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });",
+              "pm.test(\"Тело ответа совпадает\", function () {",
+              "  const expected = {",
+              "  \"detail\": \"Not Found\"",
+              "};",
+              "  pm.expect(pm.response.json()).to.eql(expected);",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
